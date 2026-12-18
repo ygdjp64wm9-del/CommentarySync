@@ -7,7 +7,7 @@ import java.net.ServerSocket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.concurrent.thread
-
+const val SAMPLE_RATE = 44100
 /* ───────────── 1) ذاكرة دائرية لتسجيل آخر 70 ثانية من التعليق ───────────── */
 class CommentaryRingBuffer(seconds: Int = 70) {
     private val capacity = seconds * SAMPLE_RATE
