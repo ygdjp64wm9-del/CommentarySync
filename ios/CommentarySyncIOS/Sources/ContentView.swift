@@ -1,9 +1,14 @@
 import SwiftUI
+#if canImport(AVFoundation)
+import AVFoundation
+#endif
 
 public struct ContentView: View {
-    @State private var manager = AutoSyncManager(bufferSeconds: 70)
+    @State private var manager = AutoSyncManager()
     @State private var delayInput: Double = 0.0
-    @State private var statusText: String = "جاهز للمزامنة (44100 Hz)"
+    @State private var statusText: String = "جاهز"
+    @State private var isRecording = false
+    @State private var audioEngine: AudioEngineManager?
 
     public init() {}
 
@@ -16,39 +21,73 @@ public struct ContentView: View {
                     Text(statusText)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("التأخير المقدّر: \(manager.estimatedDelaySeconds, specifier: "%.1f") ثانية")
+                    Text("التأخير المقدّر: \(delayInput, specifier: "%.1f")s")
                         .font(.headline)
-                    Slider(value: $delayInput, in: 0...70, step: 0.5)
+                    Slider(value: $delayInput, in: -10.0...10.0, step: 0.5)
                         .onChange(of: delayInput) { _, newValue in
-                            manager.updateEstimatedDelay(seconds: newValue)
+                            manager.updateEstimatedDelay(newValue)
                         }
                 }
-                .padding()
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
 
-                HStack(spacing: 12) {
-                    Button("محاكاة عينة صوتية") {
-                        let dummySamples = [Int16](repeating: 1200, count: 4410)
-                        manager.ringBuffer.pushPcm16(dummySamples)
-                        statusText = "تمت إضافة 0.1 ثانية إلى الذاكرة"
-                    }
-                    .buttonStyle(.borderedProminent)
-
-                    Button("تصفير التأخير") {
-                        delayInput = 0.0
-                        manager.updateEstimatedDelay(seconds: 0.0)
-                        statusText = "تمت إعادة ضبط التأخير"
-                    }
-                    .buttonStyle(.bordered)
+                Button(action: toggleRecording) {
+                    Label(
+                        isRecording ? "إيقاف الميكروفون" : "بدء المزامنة بالصوت",
+                        systemImage: isRecording ? "mic.slash.fill" : "mic.fill"
+                    )
+                    .frame(maxWidth: .infinity)
                 }
-
-                Spacer()
+                .buttonStyle(.borderedProminent)
             }
             .padding()
-            .navigationTitle("المزامنة")
         }
+    }
+
+    private func toggleRecording() {
+        if isRecording {
+            audioEngine?.stopRecording()
+            isRecording = false
+            statusText = "تم إيقاف الميكروفون"
+            return
+        }
+
+        requestMicrophonePermission { granted in
+            guard granted else {
+                isRecording = false
+                statusText = "تم رفض إذن الميكروفون. فعّله من الإعدادات."
+                return
+            }
+
+            let engine = audioEngine ?? AudioEngineManager(syncManager: manager)
+            audioEngine = engine
+
+            do {
+                try engine.startRecording()
+                isRecording = true
+                statusText = "جاري التقاط الصوت ومزامنته..."
+            } catch {
+                isRecording = false
+                statusText = "تعذر تشغيل الميكروفون: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func requestMicrophonePermission(completion: @escaping (Bool) -> Void) {
+        #if canImport(AVFoundation) && os(iOS)
+        if #available(iOS 17.0, *) {
+            AVAudioApplication.requestRecordPermission { granted in
+                DispatchQueue.main.async { completion(granted) }
+            }
+        } else {
+            AVAudioSession.sharedInstance().requestRecordPermission { granted in
+                DispatchQueue.main.async { completion(granted) }
+            }
+        }
+        #else
+        completion(true)
+        #endif
     }
 }
