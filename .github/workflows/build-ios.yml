@@ -10,6 +10,7 @@ on:
 jobs:
   swift-build:
     runs-on: macos-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
