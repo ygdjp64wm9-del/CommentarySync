@@ -1,0 +1,19 @@
+name: Build iOS Core
+
+on:
+  push:
+    paths:
+      - "ios/CommentarySyncIOS/**"
+      - ".github/workflows/build-ios.yml"
+  workflow_dispatch:
+
+jobs:
+  swift-build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Swift Package
+        working-directory: ios/CommentarySyncIOS
+        run: swift build
